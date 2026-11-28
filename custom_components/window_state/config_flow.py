@@ -17,6 +17,7 @@ from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
+    IconSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -67,7 +68,7 @@ class WindowStateConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class WindowStateOptionsFlow(OptionsFlow):
-    """Allow editing the source sensors after setup."""
+    """Allow editing the source sensors and display options after setup."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -101,6 +102,13 @@ class WindowStateOptionsFlow(OptionsFlow):
                         mode=NumberSelectorMode.BOX,
                     )
                 ),
+                **{
+                    vol.Optional(
+                        f"icon_{state}",
+                        description={"suggested_value": current.get(f"icon_{state}")},
+                    ): IconSelector()
+                    for state in ("closed", "tilted", "open", "unknown")
+                },
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

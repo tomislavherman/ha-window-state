@@ -109,6 +109,49 @@ class SensorTests(unittest.TestCase):
                 self.assertTrue(self.entity._attr_available)
                 self.assertEqual(self.entity._attr_native_value, expected)
 
+    def test_custom_icons_follow_each_window_state(self):
+        config = {"name": "Window", "top_sensor": "top", "bottom_sensor": "bottom"}
+        icons = {
+            "closed": "mdi:window-closed", "tilted": "mdi:angle-acute",
+            "open": "mdi:window-open", "unknown": "mdi:help",
+        }
+        config.update({f"icon_{state}": icon for state, icon in icons.items()})
+        self.entity = sensor.WindowStateSensor(SimpleNamespace(entry_id="window"), config)
+        self.entity.hass = self.hass
+        for top, bottom, state in (
+            ("off", "off", "closed"), ("on", "off", "tilted"),
+            ("on", "on", "open"), ("off", "on", "unknown"),
+        ):
+            with self.subTest(state=state):
+                self.sources(top, bottom)
+                self.add()
+                self.assertEqual(self.entity.icon, icons[state])
+
+    def test_partial_and_cleared_icons_fall_back_to_translations(self):
+        config = {
+            "name": "Window", "top_sensor": "top", "bottom_sensor": "bottom",
+            "icon_tilted": "mdi:angle-acute", "icon_closed": "",
+        }
+        entity = sensor.WindowStateSensor(SimpleNamespace(entry_id="window"), config)
+        for state, expected in (
+            ("tilted", "mdi:angle-acute"), ("closed", None),
+            ("open", None), ("unknown", None), (None, None),
+        ):
+            with self.subTest(state=state):
+                entity._attr_native_value = state
+                self.assertEqual(entity.icon, expected)
+
+    def test_default_icons_remain_unchanged(self):
+        import json
+
+        path = Path(__file__).parents[1] / "custom_components/window_state/icons.json"
+        icons = json.loads(path.read_text())["entity"]["sensor"]["window_state"]
+        self.assertEqual(icons["default"], "mdi:border-top-variant")
+        self.assertEqual(icons["state"], {
+            "closed": "mdi:border-all-variant", "tilted": "mdi:border-bottom-variant",
+            "open": "mdi:border-left-variant", "unknown": "mdi:border-top-variant",
+        })
+
     def test_invalid_sources_and_recovery(self):
         for invalid in (None, "unknown", "unavailable", "unexpected"):
             for side in (0, 1):
