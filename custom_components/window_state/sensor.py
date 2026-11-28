@@ -6,7 +6,7 @@ from datetime import datetime
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -16,6 +16,7 @@ from homeassistant.helpers.event import (
     async_track_state_change_event,
 )
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.start import async_at_started
 
 DOMAIN = "window_state"
 
@@ -67,6 +68,7 @@ class WindowStateSensor(SensorEntity, RestoreEntity):
         self._bottom_entity_id = config[CONF_BOTTOM_SENSOR]
         self._debounce = config.get(CONF_DEBOUNCE, DEFAULT_DEBOUNCE_MS) / 1000
         self._cancel_debounce: CALLBACK_TYPE | None = None
+        self._startup_complete = False
         self._attr_unique_id = entry.entry_id
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
@@ -93,6 +95,14 @@ class WindowStateSensor(SensorEntity, RestoreEntity):
         self.async_on_remove(self._cancel_pending_recalculate)
         # Evaluate once now so we reflect current reality on startup.
         self._recalculate()
+        self.async_on_remove(async_at_started(self.hass, self._handle_started))
+
+    @callback
+    def _handle_started(self, _hass: HomeAssistant) -> None:
+        """Stop retaining restored values once source integrations have loaded."""
+        self._startup_complete = True
+        self._cancel_pending_recalculate()
+        self._recalculate()
 
     @callback
     def _handle_source_change(self, event: Event[EventStateChangedData]) -> None:
@@ -104,6 +114,9 @@ class WindowStateSensor(SensorEntity, RestoreEntity):
         brief "tilted" or "unknown" in between.
         """
         self._cancel_pending_recalculate()
+        if self._derive_state() is None:
+            self._recalculate()
+            return
         self._cancel_debounce = async_call_later(
             self.hass, self._debounce, self._debounced_recalculate
         )
@@ -123,10 +136,10 @@ class WindowStateSensor(SensorEntity, RestoreEntity):
 
     @callback
     def _recalculate(self) -> None:
-        """Recompute the window state and write it if it could be determined."""
+        """Update the window value and whether its sources can be read."""
         new_state = self._derive_state()
-        # Keep the last known (possibly restored) value when a source is
-        # temporarily unavailable, rather than dropping to "unknown".
+        # Preserve restoration while source integrations are still loading.
+        self._attr_available = new_state is not None or not self._startup_complete
         if new_state is not None:
             self._attr_native_value = new_state
         self.async_write_ha_state()
@@ -146,9 +159,9 @@ class WindowStateSensor(SensorEntity, RestoreEntity):
         bottom = self.hass.states.get(self._bottom_entity_id)
         if top is None or bottom is None:
             return None
-        if top.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        if top.state not in (STATE_ON, STATE_OFF):
             return None
-        if bottom.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        if bottom.state not in (STATE_ON, STATE_OFF):
             return None
 
         top_on = top.state == STATE_ON

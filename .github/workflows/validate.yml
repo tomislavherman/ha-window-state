@@ -1,15 +1,27 @@
 name: Validate
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
   schedule:
     - cron: "0 0 * * *"
   workflow_dispatch:
 
 jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
   hacs:
     name: HACS
     runs-on: ubuntu-latest
