@@ -16,8 +16,14 @@ Each configured window becomes its own device with one enum sensor entity.
 | `off`       | `on`           | `unknown`    |
 
 The `off/on` combination is physically inconsistent for a tilt-and-turn window,
-so it is reported as `unknown`. When a source sensor is unavailable the sensor
-keeps its last known state (and is restored across restarts).
+so it is reported as `unknown`. If either source is missing, `unavailable`,
+`unknown`, or has a state other than `on` or `off`, the window sensor becomes
+`unavailable` immediately. It recovers once both contacts can be read again,
+after the configured debounce time.
+
+Across restarts, the sensor restores its last known window state while source
+integrations load. Once Home Assistant finishes startup, sources that still
+cannot be read make the window sensor `unavailable`.
 
 The sensor is a `device_class: enum` sensor with the options
 `closed`, `tilted`, `open`, `unknown`. It updates reactively (local push) the
