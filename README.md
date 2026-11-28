@@ -155,6 +155,11 @@ Open the window's entry in **Settings → Devices & Services → Window State** 
 choose **Configure** to:
 
 - **Reselect the top and bottom sensors** after setup.
+- **State icons** — choose an optional icon for each of `closed`, `tilted`,
+  `open`, and `unknown`. Leave a field empty or clear it to use the default for
+  that state. Changes apply after saving, without restarting Home Assistant.
+  An icon set in the entity's own settings overrides all state icons; clear
+  that entity icon to see the per-state icons.
 - **Hide source sensors** — hides the two contact sensors from the Home
   Assistant UI so only the derived window entity is shown. This works like the
   core Group helper's "Hide members": it hides them **everywhere**, not just

@@ -34,13 +34,6 @@ STATE_WINDOW_UNKNOWN = "unknown"
 
 WINDOW_STATES = [STATE_CLOSED, STATE_TILTED, STATE_OPEN, STATE_WINDOW_UNKNOWN]
 
-_ICONS = {
-    STATE_CLOSED: "mdi:border-all-variant",
-    STATE_TILTED: "mdi:border-bottom-variant",
-    STATE_OPEN: "mdi:border-left-variant",
-    STATE_WINDOW_UNKNOWN: "mdi:border-top-variant",
-}
-
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -69,6 +62,9 @@ class WindowStateSensor(SensorEntity, RestoreEntity):
         self._debounce = config.get(CONF_DEBOUNCE, DEFAULT_DEBOUNCE_MS) / 1000
         self._cancel_debounce: CALLBACK_TYPE | None = None
         self._startup_complete = False
+        self._icons = {
+            state: config.get(f"icon_{state}") or None for state in WINDOW_STATES
+        }
         self._attr_unique_id = entry.entry_id
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
@@ -176,9 +172,9 @@ class WindowStateSensor(SensorEntity, RestoreEntity):
         return STATE_WINDOW_UNKNOWN
 
     @property
-    def icon(self) -> str:
-        """Return an icon that reflects the current window state."""
-        return _ICONS.get(self._attr_native_value, "mdi:border-top-variant")
+    def icon(self) -> str | None:
+        """Return a custom state icon, or let icon translations supply it."""
+        return self._icons.get(self._attr_native_value)
 
     @property
     def extra_state_attributes(self) -> dict[str, str]:

@@ -1,0 +1,15 @@
+{
+  "entity": {
+    "sensor": {
+      "window_state": {
+        "default": "mdi:border-top-variant",
+        "state": {
+          "closed": "mdi:border-all-variant",
+          "tilted": "mdi:border-bottom-variant",
+          "open": "mdi:border-left-variant",
+          "unknown": "mdi:border-top-variant"
+        }
+      }
+    }
+  }
+}
